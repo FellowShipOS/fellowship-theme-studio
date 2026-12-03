@@ -165,6 +165,7 @@ pub fn export_bundle(
     theme: &Theme,
     dark_wallpaper_path: Option<&Path>,
     light_wallpaper_path: Option<&Path>,
+    login_wallpaper_path: Option<&Path>,
     resources: &ExportResources,
     dest: &Path,
 ) -> Result<PathBuf, StudioError> {
@@ -175,38 +176,31 @@ pub fn export_bundle(
     normalized.format_version = FORMAT_VERSION;
 
     let mut wallpaper_files: BTreeMap<String, Vec<u8>> = BTreeMap::new();
-    let mut stage_wall = |mode: Mode, src_override: Option<&Path>| -> Result<(), StudioError> {
-        let src = src_override
-            .map(Path::to_path_buf)
-            .or_else(|| theme.wallpaper(mode));
+    let mut stage_asset = |label: &str,
+                           preferred_name: Option<String>,
+                           src: Option<PathBuf>|
+     -> Result<Option<String>, StudioError> {
         let Some(src) = src else {
-            normalized
-                .set_mode_wallpaper(mode, None)
-                .map_err(|e| StudioError(e.0))?;
-            return Ok(());
+            return Ok(None);
         };
         if !src.is_file() {
             return Err(StudioError(format!(
-                "wallpaper for {mode} mode is missing at {}",
+                "{label} is missing at {}",
                 src.display()
             )));
         }
         let bytes = fs::read(&src)
-            .map_err(|e| StudioError(format!("reading wallpaper {}: {e}", src.display())))?;
+            .map_err(|e| StudioError(format!("reading {label} {}: {e}", src.display())))?;
         validate_image_bytes(&src, &bytes)?;
 
-        let raw_name = normalized
-            .mode_palette(mode)
-            .wallpaper
-            .clone()
+        let raw_name = preferred_name
             .or_else(|| {
                 src.file_name()
                     .and_then(|n| n.to_str())
                     .map(str::to_string)
             })
-            .unwrap_or_else(|| format!("{mode}.png"));
+            .unwrap_or_else(|| format!("{label}.png"));
         let mut filename = sanitize_bundle_filename(&raw_name);
-        // Avoid clobbering dark wallpaper if light mode has different bytes with the same filename.
         if let Some(existing) = wallpaper_files.get(&filename)
             && existing != &bytes
         {
@@ -218,17 +212,44 @@ pub fn export_bundle(
                 .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("png");
-            filename = format!("{stem}-{mode}.{ext}");
+            filename = format!("{stem}-{label}.{ext}");
         }
-        normalized
-            .set_mode_wallpaper(mode, Some(filename.clone()))
-            .map_err(|e| StudioError(e.0))?;
-        wallpaper_files.insert(filename, bytes);
-        Ok(())
+        wallpaper_files.insert(filename.clone(), bytes);
+        Ok(Some(filename))
     };
 
-    stage_wall(Mode::Dark, dark_wallpaper_path)?;
-    stage_wall(Mode::Light, light_wallpaper_path)?;
+    let dark_name = stage_asset(
+        "dark",
+        normalized.dark().wallpaper.clone(),
+        dark_wallpaper_path
+            .map(Path::to_path_buf)
+            .or_else(|| theme.wallpaper(Mode::Dark)),
+    )?;
+    normalized
+        .set_mode_wallpaper(Mode::Dark, dark_name)
+        .map_err(|e| StudioError(e.0))?;
+
+    let light_name = stage_asset(
+        "light",
+        normalized.light().wallpaper.clone(),
+        light_wallpaper_path
+            .map(Path::to_path_buf)
+            .or_else(|| theme.wallpaper(Mode::Light)),
+    )?;
+    normalized
+        .set_mode_wallpaper(Mode::Light, light_name)
+        .map_err(|e| StudioError(e.0))?;
+
+    let login_name = stage_asset(
+        "login",
+        normalized.login_wallpaper_name().map(str::to_string),
+        login_wallpaper_path
+            .map(Path::to_path_buf)
+            .or_else(|| theme.login_wallpaper()),
+    )?;
+    normalized
+        .set_login_wallpaper(login_name)
+        .map_err(|e| StudioError(e.0))?;
 
     let theme_toml = normalized.to_toml().map_err(|e| StudioError(e.0))?;
     let manifest = BundleManifest {
@@ -386,6 +407,13 @@ pub fn inspect_bundle_with_installed(
                 "theme.toml references {mode} wallpaper {name:?}, which is missing from the bundle"
             )));
         }
+    }
+    if let Some(name) = theme.login_wallpaper_name()
+        && !wallpapers.contains_key(name)
+    {
+        return Err(StudioError(format!(
+            "theme.toml references login_wallpaper {name:?}, which is missing from the bundle"
+        )));
     }
 
     let contrast_warnings = check_contrast(&theme);

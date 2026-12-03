@@ -149,19 +149,28 @@ fn image_extraction_locks_manual_warnings_fix_contrast_and_save_workflow() {
     assert!(copied_wall.is_file());
 
     // Fix contrast repairs unlocked text and clears all warnings.
+    let login_img = root.join("login-gate.png");
+    image::RgbImage::from_pixel(32, 32, image::Rgb([24, 38, 28]))
+        .save(&login_img)
+        .unwrap();
+    state.set_login_wallpaper(Some(login_img));
     state.fix_contrast_now().unwrap();
     assert!(state.conflicts.is_empty());
     assert!(state.contrast_warnings().is_empty());
     assert_eq!(state.draft.theme.dark().accent, locked_accent);
+    let saved_with_login = state.save_draft().unwrap();
+    assert!(saved_with_login.login_wallpaper().unwrap().is_file());
 
     // Rename, duplicate, and delete with active-theme fallback.
     let renamed = state.rename_in_collection("sunset-harbor", "Harbor Dusk").unwrap();
     assert_eq!(renamed.id, "sunset-harbor");
     assert_eq!(renamed.name, "Harbor Dusk");
+    assert!(renamed.login_wallpaper().unwrap().is_file());
 
     let dup = state.duplicate_in_collection("sunset-harbor").unwrap();
     assert_ne!(dup.id, "sunset-harbor");
     assert!(dup.wallpaper(Mode::Dark).unwrap().is_file());
+    assert!(dup.login_wallpaper().unwrap().is_file());
 
     let choice = root.join("choice");
     let rev = root.join("rev");

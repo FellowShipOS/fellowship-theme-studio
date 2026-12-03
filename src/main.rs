@@ -107,6 +107,9 @@ enum Message {
     PickModeWallpaper(Mode),
     ModeWallpaperPicked(Mode, Result<Option<PathBuf>, String>),
     ClearModeWallpaper(Mode),
+    PickLoginWallpaper,
+    LoginWallpaperPicked(Result<Option<PathBuf>, String>),
+    ClearLoginWallpaper,
     FixContrast,
     ToggleFineTune,
     PinHexInput(String, String),
@@ -883,6 +886,33 @@ impl App {
                 self.state.set_mode_wallpaper(mode, None);
                 Task::none()
             }
+            Message::PickLoginWallpaper => Task::perform(
+                control::choose_image("Choose a login & lock screen background"),
+                Message::LoginWallpaperPicked,
+            ),
+            Message::LoginWallpaperPicked(Ok(None)) => Task::none(),
+            Message::LoginWallpaperPicked(Err(why)) => {
+                self.banner = Some(Banner { tone: style::BannerTone::Bad, text: why });
+                Task::none()
+            }
+            Message::LoginWallpaperPicked(Ok(Some(path))) => {
+                if !wall::is_picture(&path) {
+                    self.banner = Some(Banner {
+                        tone: style::BannerTone::Bad,
+                        text: format!(
+                            "{} isn't a supported picture (PNG, JPEG, or WebP).",
+                            path.display()
+                        ),
+                    });
+                    return Task::none();
+                }
+                self.state.set_login_wallpaper(Some(path));
+                Task::none()
+            }
+            Message::ClearLoginWallpaper => {
+                self.state.set_login_wallpaper(None);
+                Task::none()
+            }
             Message::FixContrast => {
                 match self.state.fix_contrast_now() {
                     Ok(()) => {
@@ -968,6 +998,7 @@ impl App {
                     &self.state.draft.theme,
                     self.state.preview_wallpaper(Mode::Dark),
                     self.state.preview_wallpaper(Mode::Light),
+                    self.state.preview_login_wallpaper(),
                     &resources,
                     &dest,
                 ) {
@@ -1305,6 +1336,14 @@ impl App {
         if let Some(ref author) = bundle.manifest.author {
             info = info.push(
                 text(format!("Author: {author}"))
+                    .size(px(12.0))
+                    .style(style::muted_text),
+            );
+        }
+
+        if let Some(login_wall) = bundle.theme.login_wallpaper_name() {
+            info = info.push(
+                text(format!("Login & lock screen artwork: {login_wall}"))
                     .size(px(12.0))
                     .style(style::muted_text),
             );
@@ -1914,6 +1953,40 @@ impl App {
                             .padding([5, 10])
                             .style(style::secondary_button(false))
                             .on_press(Message::ClearModeWallpaper(mode)),
+                    ]
+                    .spacing(6),
+                ]
+                .spacing(6),
+            )
+            .padding(10)
+            .width(Length::Fill)
+            .style(style::sunken),
+        );
+
+        // Dedicated login & lock screen background (separate from desktop wallpaper).
+        let login_wall_label = match self.state.preview_login_wallpaper() {
+            Some(p) => p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| p.display().to_string()),
+            None => "Default Fellowship archway (fallback)".into(),
+        };
+        col = col.push(
+            container(
+                column![
+                    text("Login & lock screen background")
+                        .size(px(12.0))
+                        .style(style::muted_text),
+                    text(login_wall_label).size(px(13.0)),
+                    row![
+                        button(text("Choose artwork…").size(px(12.0)))
+                            .padding([5, 10])
+                            .style(style::secondary_button(false))
+                            .on_press(Message::PickLoginWallpaper),
+                        button(text("Use Fellowship default").size(px(12.0)))
+                            .padding([5, 10])
+                            .style(style::secondary_button(false))
+                            .on_press(Message::ClearLoginWallpaper),
                     ]
                     .spacing(6),
                 ]

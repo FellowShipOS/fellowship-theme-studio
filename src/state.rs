@@ -139,6 +139,10 @@ pub struct DraftSnapshot {
     /// an external picture before Save copies it into the user theme folder).
     pub dark_wallpaper_path: Option<PathBuf>,
     pub light_wallpaper_path: Option<PathBuf>,
+    /// Optional dedicated login and lock screen background artwork path
+    /// (separate from desktop wallpapers; `None` falls back to the default
+    /// Fellowship archway background).
+    pub login_wallpaper_path: Option<PathBuf>,
 }
 
 /// Main editable document state for Theme Studio.
@@ -251,6 +255,11 @@ impl StudioState {
         }
     }
 
+    /// Resolved login/lock screen background artwork path, if a custom one is set.
+    pub fn preview_login_wallpaper(&self) -> Option<&Path> {
+        self.draft.login_wallpaper_path.as_deref()
+    }
+
     /// Start a fresh generated theme draft without touching disk.
     pub fn start_new_theme(&mut self) {
         let id = unique_user_id("custom-theme", &self.shipped_dir, &self.user_dir);
@@ -283,6 +292,7 @@ impl StudioState {
             .map_err(|e| StudioError(e.0))?;
         let dark_wall = loaded.wallpaper(Mode::Dark).filter(|p| p.is_file());
         let light_wall = loaded.wallpaper(Mode::Light).filter(|p| p.is_file());
+        let login_wall = loaded.login_wallpaper().filter(|p| p.is_file());
         let source_colors = vec![
             loaded.dark().window,
             loaded.dark().panel,
@@ -319,6 +329,7 @@ impl StudioState {
             source_colors,
             dark_wallpaper_path: dark_wall,
             light_wallpaper_path: light_wall,
+            login_wallpaper_path: login_wall,
         };
 
         self.draft = snap.clone();
@@ -450,8 +461,12 @@ impl StudioState {
             dark_wallpaper: self.draft.theme.dark().wallpaper.clone(),
             light_wallpaper: self.draft.theme.light().wallpaper.clone(),
         };
+        let login_wall = self.draft.theme.login_wallpaper_name().map(str::to_string);
         let out = generate(&req)?;
         self.draft.theme = out.theme;
+        if login_wall.is_some() {
+            let _ = self.draft.theme.set_login_wallpaper(login_wall);
+        }
         self.conflicts = out.conflicts;
         Ok(())
     }
@@ -609,6 +624,20 @@ impl StudioState {
         let _ = self.draft.theme.set_mode_wallpaper(mode, filename);
     }
 
+    /// Stage a dedicated login and lock screen background image (copied into
+    /// the theme's assets on Save), or `None` to fall back to the default
+    /// Fellowship archway background.
+    pub fn set_login_wallpaper(&mut self, path: Option<PathBuf>) {
+        self.push_undo(None);
+        let filename = path
+            .as_deref()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .map(str::to_string);
+        self.draft.login_wallpaper_path = path;
+        let _ = self.draft.theme.set_login_wallpaper(filename);
+    }
+
     /// Update the display name (and, while unsaved for the first time, update
     /// the draft's slug ID to match while avoiding reserved/existing IDs).
     pub fn set_name(&mut self, name: String) {
@@ -670,18 +699,38 @@ impl StudioState {
                 .map_err(|e| StudioError(e.0))?;
         }
 
+        let mut light_copied: Option<String> = None;
         if let Some(src) = self.draft.light_wallpaper_path.clone() {
             let preserve: Vec<&str> = dark_copied.as_deref().into_iter().collect();
             let copied = copy_wallpaper_asset(&src, &target_dir, &preserve)
                 .map_err(|e| StudioError(e.0))?;
             self.draft
                 .theme
-                .set_mode_wallpaper(Mode::Light, Some(copied))
+                .set_mode_wallpaper(Mode::Light, Some(copied.clone()))
                 .map_err(|e| StudioError(e.0))?;
+            light_copied = Some(copied);
         } else {
             self.draft
                 .theme
                 .set_mode_wallpaper(Mode::Light, None)
+                .map_err(|e| StudioError(e.0))?;
+        }
+
+        if let Some(src) = self.draft.login_wallpaper_path.clone() {
+            let preserve: Vec<&str> = [dark_copied.as_deref(), light_copied.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect();
+            let copied = copy_wallpaper_asset(&src, &target_dir, &preserve)
+                .map_err(|e| StudioError(e.0))?;
+            self.draft
+                .theme
+                .set_login_wallpaper(Some(copied))
+                .map_err(|e| StudioError(e.0))?;
+        } else {
+            self.draft
+                .theme
+                .set_login_wallpaper(None)
                 .map_err(|e| StudioError(e.0))?;
         }
 
@@ -690,6 +739,7 @@ impl StudioState {
 
         self.draft.dark_wallpaper_path = saved.wallpaper(Mode::Dark);
         self.draft.light_wallpaper_path = saved.wallpaper(Mode::Light);
+        self.draft.login_wallpaper_path = saved.login_wallpaper();
         self.draft.theme = saved.clone();
         self.saved_snapshot = Some(self.draft.clone());
         self.persisted_on_disk = true;
@@ -775,5 +825,6 @@ fn default_blank_draft(id: &str, name: &str) -> DraftSnapshot {
         preferred_accent: Some(Rgb(0x9A, 0xC8, 0xE7)),
         dark_wallpaper_path: None,
         light_wallpaper_path: None,
+        login_wallpaper_path: None,
     }
 }

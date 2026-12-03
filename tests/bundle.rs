@@ -114,8 +114,10 @@ fn export_preview_and_import_preserves_colors_and_wallpapers() {
 
     let dark_png = root.join("night.png");
     let light_png = root.join("day.png");
+    let login_png = root.join("gate.png");
     write_png(&dark_png, [18, 28, 42]);
     write_png(&light_png, [220, 232, 245]);
+    write_png(&login_png, [28, 36, 26]);
 
     let theme = sample_theme("fjord-mist", "Fjord Mist");
     let resources = ExportResources {
@@ -128,6 +130,7 @@ fn export_preview_and_import_preserves_colors_and_wallpapers() {
         &theme,
         Some(&dark_png),
         Some(&light_png),
+        Some(&login_png),
         &resources,
         &root.join("fjord-mist"),
     )
@@ -148,7 +151,8 @@ fn export_preview_and_import_preserves_colors_and_wallpapers() {
     .unwrap();
     assert!(preview.conflict.is_none());
     assert!(preview.contrast_warnings.is_empty());
-    assert_eq!(preview.wallpapers.len(), 2);
+    assert_eq!(preview.wallpapers.len(), 3);
+    assert_eq!(preview.theme.login_wallpaper_name(), Some("gate.png"));
     assert_eq!(preview.missing_resources.len(), 2);
     assert!(preview
         .missing_resources
@@ -168,6 +172,7 @@ fn export_preview_and_import_preserves_colors_and_wallpapers() {
     assert_eq!(installed.colours(Mode::Light), theme.colours(Mode::Light));
     assert!(installed.wallpaper(Mode::Dark).unwrap().is_file());
     assert!(installed.wallpaper(Mode::Light).unwrap().is_file());
+    assert!(installed.login_wallpaper().unwrap().is_file());
 
     let reloaded = find_by_id("fjord-mist", &shipped, Some(&user_b)).unwrap();
     assert_eq!(reloaded.colours(Mode::Dark), theme.colours(Mode::Dark));
@@ -186,6 +191,7 @@ fn import_conflicts_never_silently_overwrite_shipped_or_user_themes() {
     let theme = sample_theme("harbor-blue", "Harbor Blue");
     let bundle_path = export_bundle(
         &theme,
+        None,
         None,
         None,
         &ExportResources::default(),
@@ -216,6 +222,7 @@ fn import_conflicts_never_silently_overwrite_shipped_or_user_themes() {
     let shipped_clone = sample_theme("fellowship", "Fellowship Remix");
     let shipped_bundle = export_bundle(
         &shipped_clone,
+        None,
         None,
         None,
         &ExportResources::default(),

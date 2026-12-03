@@ -430,7 +430,7 @@ pub fn fix_contrast(theme: &Theme, locks: &PaletteLocks) -> Result<GenerationOut
     solve_mode_readability(Mode::Dark, &mut dark, &locks.dark, dark_lch.h, dark_mono);
     solve_mode_readability(Mode::Light, &mut light, &locks.light, light_lch.h, light_mono);
 
-    let fixed = Theme::new(
+    let mut fixed = Theme::new(
         theme.id.clone(),
         theme.name.clone(),
         theme.author.clone(),
@@ -440,6 +440,11 @@ pub fn fix_contrast(theme: &Theme, locks: &PaletteLocks) -> Result<GenerationOut
         theme.origin,
     )
     .map_err(|e| StudioError(e.0))?;
+    if let Some(login_wall) = theme.login_wallpaper_name() {
+        fixed
+            .set_login_wallpaper(Some(login_wall.to_string()))
+            .map_err(|e| StudioError(e.0))?;
+    }
 
     let conflicts = diagnose_conflicts(&fixed, locks);
     Ok(GenerationOutput {
