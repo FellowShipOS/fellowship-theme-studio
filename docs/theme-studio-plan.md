@@ -20,7 +20,21 @@ Agreed product choices:
 
 - Fonts, icons, corners, and transparency extend the editor after the core color workflow is complete.
 
-Status: draft development plan. Implementation phases below describe proposed work.
+- Editor exposes four main colors per mode (`window`, `panel`, `text`, `accent`) with an expandable Fine-tune section for derived pins.
+
+- Manual palettes show contrast warnings with a one-click **Fix contrast** action while still allowing Save and Apply; generated palettes pass WCAG AA 4.5:1 checks in both modes or explain which locks are in the way.
+
+- User themes support Rename (preserving stable ID), Duplicate, and Delete (switching back to Fellowship if active); shipped IDs stay reserved.
+
+- Saving edits to the active theme leaves the running desktop untouched until Apply; reapplying the same theme ID refreshes colors and replaced same-filename wallpapers; Apply offers a **Revert** banner.
+
+- Greeter stays on its last shipped theme when a custom theme is applied; the lock screen follows the user's applied theme.
+
+- Palette-only themes draw a solid desktop color; chosen wallpapers are copied into the theme's assets so they travel with `.fellowship-theme` bundles.
+
+- CLI supports `--new`, `--edit <id>`, `--import <file>`, and opening `.fellowship-theme` files directly into the import preview.
+
+Status: Phases 1 through 5 implemented and unit/integration tested (2026-12-02); live graphical session checks with real GTK and Qt applications remain before first release. Phase 6 remains future work.
 
 # Existing foundation
 
