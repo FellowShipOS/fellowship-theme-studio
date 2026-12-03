@@ -1,5 +1,9 @@
 # Repository guidance
 
+> **CURRENT ARCHITECTURE: FEDERATED (Desktop 0.15.0+).** Read the [repository ownership map](https://github.com/slackerchris/fellowship-libs/blob/main/ARCHITECTURE.md) before changing code, checking versions, or following a dated handoff. This checkout owns the standalone Theme Studio app and editor UI. Shared theme schema/API belongs to fellowship-libs, and login/lock presentation belongs to fellowship-desktop.
+>
+> **Mandatory preflight:** check `git status --short --branch`, fetch `origin`, compare `HEAD` with `origin/main`, inspect actual repository paths, and verify dependency tags/lockfiles/PINs. If a checkout is behind or diverged, preserve local work and reconcile with current upstream **before** implementation. No destructive resets or force-pushes. Older monolithic paths and migration-phase instructions are historical, not current ownership.
+
 **Fellowship Theme Studio** is the standalone FellowshipOS theme editor and
 palette generator. It builds and tests on its own, depending only on public
 `fellowship-libs` (pinned by tag) and crates.io dependencies.
