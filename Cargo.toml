@@ -1,0 +1,9 @@
+[package]
+name = "fellowship-theme-studio"
+description = "Fellowship Theme Studio: local palette generation and standalone theme editor"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+fellowship-theme.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
