@@ -31,6 +31,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3019c0b8d883a8a17df3129e417ef463c087807d245e8881a31d583dee1c0519"
 dependencies = [
  "cfg-if",
+ "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -1003,8 +1004,8 @@ dependencies = [
 
 [[package]]
 name = "fellowship-ipc"
-version = "0.4.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.4.0#8d44d258f9020a8b7352a1da0a0c9972fc089585"
+version = "0.5.0"
+source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.5.0#a5a32b834f8ab805b1ee74082bc09312a55b1a7c"
 dependencies = [
  "anyhow",
  "libc",
@@ -1014,8 +1015,8 @@ dependencies = [
 
 [[package]]
 name = "fellowship-theme"
-version = "0.4.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.4.0#8d44d258f9020a8b7352a1da0a0c9972fc089585"
+version = "0.5.0"
+source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.5.0#a5a32b834f8ab805b1ee74082bc09312a55b1a7c"
 dependencies = [
  "chrono",
  "serde",
@@ -1025,7 +1026,7 @@ dependencies = [
 
 [[package]]
 name = "fellowship-theme-studio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fellowship-ipc",
  "fellowship-theme",
@@ -1460,7 +1461,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.58.0",
 ]
 
 [[package]]
@@ -3591,7 +3592,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",

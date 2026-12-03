@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (2026-12-03)
+
+- Added a dedicated **Login & lock screen background** option in the Editor so each theme can specify its own login/lock screen artwork separately from desktop wallpapers, or clear it to fall back to the default Fellowship archway artwork.
+- Preserves dedicated `login_wallpaper` artwork across save, contrast repair, palette regeneration, theme duplication, undo/redo, and portable `.fellowship-theme` bundle export/import.
+- Updated `fellowship-libs` pin to `v0.5.0`.
+
 ## 0.1.0 (2026-12-02)
 
 - Initial standalone release of Fellowship Theme Studio extracted from `fellowship-desktop`, with its history there joined in, pinned to `fellowship-libs` `v0.4.0`.
