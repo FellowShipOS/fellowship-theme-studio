@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Theme Studio
+GenericName=Theme Editor
+Comment=Create and customize coordinated light and dark FellowshipOS themes
+Exec=fellowship-theme-studio
+Icon=org.fellowship.ThemeStudio
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=theme;color;colour;palette;appearance;wallpaper;dark;light;studio;
+StartupWMClass=org.fellowship.ThemeStudio
+OnlyShowIn=Fellowship;
