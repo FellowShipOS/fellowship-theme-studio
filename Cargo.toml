@@ -5,5 +5,14 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+fellowship-ipc.workspace = true
 fellowship-theme.workspace = true
+iced = { version = "0.14", features = ["image", "tokio"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+tokio = { version = "1", features = ["process", "rt"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[[bin]]
+name = "fellowship-theme-studio"
+path = "src/main.rs"
