@@ -1003,8 +1003,8 @@ dependencies = [
 
 [[package]]
 name = "fellowship-ipc"
-version = "0.3.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.3.0#1438fd4e9db8418e07e27a1007bf11626e2488ac"
+version = "0.4.0"
+source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.4.0#8d44d258f9020a8b7352a1da0a0c9972fc089585"
 dependencies = [
  "anyhow",
  "libc",
@@ -1014,12 +1014,13 @@ dependencies = [
 
 [[package]]
 name = "fellowship-theme"
-version = "0.3.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.3.0#1438fd4e9db8418e07e27a1007bf11626e2488ac"
+version = "0.4.0"
+source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.4.0#8d44d258f9020a8b7352a1da0a0c9972fc089585"
 dependencies = [
  "chrono",
  "serde",
  "toml",
+ "tracing",
 ]
 
 [[package]]

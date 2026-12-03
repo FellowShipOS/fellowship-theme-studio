@@ -12,6 +12,13 @@ palette generator. It builds and tests on its own, depending only on public
 
 ## Releases
 
+- FellowshipOS Desktop builds the tag in its `image/theme-studio/PIN`, checks
+  it is that commit, ships it as the `fellowship-theme-studio` package (which
+  `fellowship-desktop` depends on), and can publish a new Theme Studio
+  without a desktop release (`publish-apt.sh --theme-studio-only`).
+  fellowship-desktop no longer has its own copy (2026-12-02): change Theme
+  Studio here.
+
 - Version lives in `Cargo.toml`, recorded in `CHANGELOG.md`, tagged `vX.Y.Z` on
   `main`. Tags are never moved or deleted.
 - `Cargo.lock` is committed, and every build in CI uses `--locked`.

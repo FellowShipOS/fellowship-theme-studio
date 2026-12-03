@@ -7,8 +7,8 @@ edition = "2024"
 # Git dependencies are pinned by tag from fellowship-libs; Cargo.lock records
 # each tag's commit and builds use --locked.
 [dependencies]
-fellowship-ipc = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.3.0" }
-fellowship-theme = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.3.0" }
+fellowship-ipc = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.4.0" }
+fellowship-theme = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.4.0" }
 flate2 = "1.1"
 iced = { version = "0.14", features = ["image", "tokio"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
