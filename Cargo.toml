@@ -1,0 +1,28 @@
+[package]
+name = "fellowship-theme-studio"
+description = "Fellowship Theme Studio: standalone desktop app for creating, previewing, applying, and sharing coordinated light and dark FellowshipOS themes"
+version = "0.1.0"
+edition = "2024"
+
+# Git dependencies are pinned by tag from fellowship-libs; Cargo.lock records
+# each tag's commit and builds use --locked.
+[dependencies]
+fellowship-ipc = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.3.0" }
+fellowship-theme = { git = "https://github.com/slackerchris/fellowship-libs", tag = "v0.3.0" }
+flate2 = "1.1"
+iced = { version = "0.14", features = ["image", "tokio"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["process", "rt"] }
+toml = "1.2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[[bin]]
+name = "fellowship-theme-studio"
+path = "src/main.rs"
+
+# Keep Theme Studio quick to rebuild while running iced and the image decoders
+# optimized.
+[profile.dev.package."*"]
+opt-level = 2
