@@ -77,8 +77,59 @@ pub async fn choose_image(title: &'static str) -> Result<Option<PathBuf>, String
     Ok((!chosen.is_empty()).then(|| PathBuf::from(chosen)))
 }
 
+/// Ask for a `.fellowship-theme` file to import with `zenity`. `Ok(None)`: cancelled.
+pub async fn choose_bundle_to_import() -> Result<Option<PathBuf>, String> {
+    let mut cmd = tokio::process::Command::new("zenity");
+    cmd.args([
+        "--title=Import a Fellowship theme package",
+        "--file-selection",
+        "--file-filter=Fellowship Themes | *.fellowship-theme",
+    ]);
+    if let Some(dir) = home_dir() {
+        cmd.arg(format!("--filename={}/", dir.display()));
+    }
+    run_zenity(cmd).await
+}
+
+/// Ask where to save an exported `.fellowship-theme` file with `zenity`. `Ok(None)`: cancelled.
+pub async fn choose_bundle_export_path(suggested_filename: String) -> Result<Option<PathBuf>, String> {
+    let mut cmd = tokio::process::Command::new("zenity");
+    cmd.args([
+        "--title=Export Fellowship theme package",
+        "--file-selection",
+        "--save",
+        "--confirm-overwrite",
+        "--file-filter=Fellowship Themes | *.fellowship-theme",
+    ]);
+    if let Some(dir) = home_dir() {
+        cmd.arg(format!("--filename={}/{suggested_filename}", dir.display()));
+    } else {
+        cmd.arg(format!("--filename={suggested_filename}"));
+    }
+    run_zenity(cmd).await
+}
+
+async fn run_zenity(mut cmd: tokio::process::Command) -> Result<Option<PathBuf>, String> {
+    let out = match cmd.output().await {
+        Ok(out) => out,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err("The file chooser (zenity) isn't installed.".into());
+        }
+        Err(e) => return Err(format!("The file chooser couldn't be opened: {e}")),
+    };
+    if !out.status.success() {
+        return Ok(None);
+    }
+    let chosen = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    Ok((!chosen.is_empty()).then(|| PathBuf::from(chosen)))
+}
+
+fn home_dir() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
 fn pictures_dir() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME")?);
+    let home = home_dir()?;
     let pictures = home.join("Pictures");
     Some(if pictures.is_dir() { pictures } else { home })
 }

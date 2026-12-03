@@ -10,11 +10,13 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use fellowship_theme::fonts::px;
-use fellowship_theme::{Colours, Mode, Rgb, wallpaper as wall};
+use fellowship_theme::{Colours, Mode, Rgb, fonts, icons, wallpaper as wall};
 use fellowship_theme_studio::oklch::Oklch;
 use fellowship_theme_studio::{
-    BaseRole, CliAction, ColorSlot, PendingAction, PreviewMode, RollbackSnapshot, SourceTab,
-    StudioState, Variation, parse_cli_args, resolved_slot,
+    BUNDLE_EXTENSION, BaseRole, BundlePreview, CliAction, ColorSlot, ExportResources,
+    ImportConflict, ImportResolution, PendingAction, PreviewMode, RollbackSnapshot, SourceTab,
+    StudioState, Variation, export_bundle, inspect_bundle, install_bundle, parse_cli_args,
+    resolved_slot,
 };
 use iced::keyboard;
 use iced::widget::{
@@ -113,6 +115,14 @@ enum Message {
 
     // Preview (Area 3)
     SelectPreviewMode(PreviewMode),
+
+    // Portable packages (Export / Import preview)
+    ExportBundle,
+    ExportPathPicked(Result<Option<PathBuf>, String>),
+    ImportBundle,
+    ImportPathPicked(Result<Option<PathBuf>, String>),
+    ConfirmImport(ImportResolution),
+    CancelImport,
 }
 
 struct Banner {
@@ -135,6 +145,8 @@ struct App {
     banner: Option<Banner>,
     /// Existing shipped & user wallpapers available in the "Wallpaper" starting tab.
     existing_wallpapers: Vec<(String, PathBuf)>,
+    /// Active in-memory import preview (shown before installing a `.fellowship-theme`).
+    import_preview: Option<BundlePreview>,
 }
 
 impl App {
@@ -143,13 +155,30 @@ impl App {
         let user = fellowship_theme::user_themes_dir()
             .unwrap_or_else(|| PathBuf::from("/tmp/fellowship-themes"));
 
-        let mut notice = None;
-        let mut state = StudioState::new(shipped, user, CliAction::NewTheme);
-        if let CliAction::EditTheme(ref id) = action {
-            match state.load_theme_for_edit(id) {
-                Ok(n) => notice = n,
-                Err(e) => notice = Some(format!("Could not open theme {id:?}: {e}")),
-            }
+        let mut banner = None;
+        let mut import_preview = None;
+        let mut state = StudioState::new(shipped.clone(), user.clone(), CliAction::NewTheme);
+        match action {
+            CliAction::EditTheme(ref id) => match state.load_theme_for_edit(id) {
+                Ok(Some(text)) => banner = Some(Banner { tone: style::BannerTone::Info, text }),
+                Ok(None) => {}
+                Err(e) => {
+                    banner = Some(Banner {
+                        tone: style::BannerTone::Bad,
+                        text: format!("Could not open theme {id:?}: {e}"),
+                    });
+                }
+            },
+            CliAction::ImportBundle(ref path) => match inspect_bundle(path, &shipped, &user) {
+                Ok(preview) => import_preview = Some(preview),
+                Err(e) => {
+                    banner = Some(Banner {
+                        tone: style::BannerTone::Bad,
+                        text: format!("Could not open theme package: {e}"),
+                    });
+                }
+            },
+            CliAction::NewTheme | CliAction::OpenDefault | CliAction::Help => {}
         }
 
         let existing_wallpapers = collect_existing_wallpapers(&state);
@@ -164,8 +193,9 @@ impl App {
             hex_inputs: BTreeMap::new(),
             renaming: None,
             confirm_delete: None,
-            banner: notice.map(|text| Banner { tone: style::BannerTone::Info, text }),
+            banner,
             existing_wallpapers,
+            import_preview,
         };
         app.sync_hex_inputs();
         (app, window::oldest().map(|_| Message::Tick))
@@ -912,6 +942,113 @@ impl App {
                 self.state.preview_mode = pm;
                 Task::none()
             }
+
+            // ---- Portable packages (Export / Import preview) ---------------
+            Message::ExportBundle => {
+                let suggested = format!("{}.{BUNDLE_EXTENSION}", self.state.draft.theme.id);
+                Task::perform(
+                    control::choose_bundle_export_path(suggested),
+                    Message::ExportPathPicked,
+                )
+            }
+            Message::ExportPathPicked(Ok(None)) => Task::none(),
+            Message::ExportPathPicked(Err(why)) => {
+                self.banner = Some(Banner { tone: style::BannerTone::Bad, text: why });
+                Task::none()
+            }
+            Message::ExportPathPicked(Ok(Some(dest))) => {
+                let font_choice = fonts::current();
+                let icon_choice = icons::current();
+                let resources = ExportResources {
+                    interface_font: font_choice.interface,
+                    monospace_font: font_choice.monospace,
+                    icon_set: icon_choice.set,
+                };
+                match export_bundle(
+                    &self.state.draft.theme,
+                    self.state.preview_wallpaper(Mode::Dark),
+                    self.state.preview_wallpaper(Mode::Light),
+                    &resources,
+                    &dest,
+                ) {
+                    Ok(written) => {
+                        self.banner = Some(Banner {
+                            tone: style::BannerTone::Good,
+                            text: format!("Exported theme package to {}.", written.display()),
+                        });
+                    }
+                    Err(e) => {
+                        self.banner = Some(Banner {
+                            tone: style::BannerTone::Bad,
+                            text: format!("Couldn't export theme package: {e}"),
+                        });
+                    }
+                }
+                Task::none()
+            }
+            Message::ImportBundle => Task::perform(
+                control::choose_bundle_to_import(),
+                Message::ImportPathPicked,
+            ),
+            Message::ImportPathPicked(Ok(None)) => Task::none(),
+            Message::ImportPathPicked(Err(why)) => {
+                self.banner = Some(Banner { tone: style::BannerTone::Bad, text: why });
+                Task::none()
+            }
+            Message::ImportPathPicked(Ok(Some(path))) => {
+                match inspect_bundle(&path, &self.state.shipped_dir, &self.state.user_dir) {
+                    Ok(preview) => {
+                        self.import_preview = Some(preview);
+                        self.banner = None;
+                    }
+                    Err(e) => {
+                        self.banner = Some(Banner {
+                            tone: style::BannerTone::Bad,
+                            text: format!("Couldn't inspect theme package: {e}"),
+                        });
+                    }
+                }
+                Task::none()
+            }
+            Message::ConfirmImport(resolution) => {
+                let Some(preview) = self.import_preview.take() else {
+                    return Task::none();
+                };
+                match install_bundle(
+                    &preview,
+                    &resolution,
+                    &self.state.shipped_dir,
+                    &self.state.user_dir,
+                ) {
+                    Ok(installed) => {
+                        self.state.refresh_collection();
+                        self.existing_wallpapers = collect_existing_wallpapers(&self.state);
+                        if !self.state.is_dirty() {
+                            let _ = self.state.load_theme_for_edit(&installed.id);
+                            self.sync_hex_inputs();
+                        }
+                        self.banner = Some(Banner {
+                            tone: style::BannerTone::Good,
+                            text: format!(
+                                "Imported \"{}\" ({}) into your theme collection. Choose Apply when you want to activate it.",
+                                installed.name, installed.id
+                            ),
+                        });
+                    }
+                    Err(e) => {
+                        self.import_preview = Some(preview);
+                        self.banner = Some(Banner {
+                            tone: style::BannerTone::Bad,
+                            text: format!("Couldn't install theme package: {e}"),
+                        });
+                    }
+                }
+                Task::none()
+            }
+            Message::CancelImport => {
+                self.import_preview = None;
+                Task::none()
+            }
         }
     }
 
@@ -1001,6 +1138,17 @@ impl App {
             );
         }
 
+        // Dedicated Import Preview view when inspecting a `.fellowship-theme` bundle.
+        if let Some(bundle) = &self.import_preview {
+            let body = scrollable(self.view_import_preview(bundle).padding(16))
+                .height(Length::Fill);
+            return container(root.push(body))
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .style(style::root_bg)
+                .into();
+        }
+
         // Optional Collection drawer (Rename / Duplicate / Delete / Edit Copy).
         if self.show_collection {
             root = root.push(
@@ -1086,6 +1234,14 @@ impl App {
                 .padding([6, 10])
                 .style(style::secondary_button(false))
                 .on_press(Message::RequestNewTheme),
+            button(text("Import\u{2026}").size(px(13.0)))
+                .padding([6, 10])
+                .style(style::secondary_button(self.import_preview.is_some()))
+                .on_press(Message::ImportBundle),
+            button(text("Export\u{2026}").size(px(13.0)))
+                .padding([6, 10])
+                .style(style::secondary_button(false))
+                .on_press(Message::ExportBundle),
             text(format!("{} · {badge}", self.state.draft.theme.name))
                 .size(px(13.0))
                 .style(style::muted_text),
@@ -1110,6 +1266,202 @@ impl App {
             .width(Length::Fill)
             .style(style::topbar)
             .into()
+    }
+
+    fn view_import_preview<'a>(&'a self, bundle: &'a BundlePreview) -> iced::widget::Column<'a, Message> {
+        let pm = self.state.preview_mode;
+        let dark_handle = bundle
+            .theme
+            .dark()
+            .wallpaper
+            .as_deref()
+            .and_then(|n| bundle.wallpapers.get(n))
+            .map(|bytes| image::Handle::from_bytes(bytes.clone()));
+        let light_handle = bundle
+            .theme
+            .light()
+            .wallpaper
+            .as_deref()
+            .and_then(|n| bundle.wallpapers.get(n))
+            .map(|bytes| image::Handle::from_bytes(bytes.clone()));
+
+        let mut info = column![
+            text(format!("Import theme package: {}", bundle.manifest.name)).size(px(18.0)),
+            text(format!(
+                "File: {} · ID: {} · Wallpapers: {}",
+                bundle
+                    .source_path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| bundle.source_path.display().to_string()),
+                bundle.manifest.id,
+                bundle.wallpapers.len()
+            ))
+            .size(px(12.0))
+            .style(style::muted_text),
+        ]
+        .spacing(6);
+
+        if let Some(ref author) = bundle.manifest.author {
+            info = info.push(
+                text(format!("Author: {author}"))
+                    .size(px(12.0))
+                    .style(style::muted_text),
+            );
+        }
+
+        info = info.push(
+            text("Validated as theme data and images only. Installing adds it to your personal collection without changing the desktop until Apply.")
+                .size(px(12.0))
+                .style(style::muted_text),
+        );
+
+        if !bundle.contrast_warnings.is_empty() {
+            info = info.push(
+                text(format!(
+                    "Contrast notice: {} readability warning{} in this package (you can fix them in Studio after importing).",
+                    bundle.contrast_warnings.len(),
+                    if bundle.contrast_warnings.len() == 1 { "" } else { "s" }
+                ))
+                .size(px(12.0))
+                .style(style::warning_text),
+            );
+        }
+
+        for miss in &bundle.missing_resources {
+            info = info.push(
+                text(format!(
+                    "Missing optional {}: \"{}\" isn't installed; Fellowship will fall back to \"{}\".",
+                    miss.kind, miss.requested, miss.fallback
+                ))
+                .size(px(12.0))
+                .style(style::warning_text),
+            );
+        }
+
+        let mut actions = row![].spacing(10).align_y(Alignment::Center);
+        match &bundle.conflict {
+            Some(ImportConflict::ReservedShippedId {
+                id,
+                suggested_id,
+                suggested_name,
+            }) => {
+                info = info.push(
+                    text(format!(
+                        "Conflict: ID \"{id}\" belongs to a protected shipped theme and cannot be overwritten. It will be installed as \"{suggested_name}\" ({suggested_id})."
+                    ))
+                    .size(px(13.0))
+                    .style(style::warning_text),
+                );
+                actions = actions.push(
+                    button(text(format!("Install as \"{suggested_name}\"")).size(px(13.0)))
+                        .padding([7, 14])
+                        .style(style::primary_button)
+                        .on_press(Message::ConfirmImport(ImportResolution::InstallAsCopy {
+                            new_id: suggested_id.clone(),
+                            new_name: suggested_name.clone(),
+                        })),
+                );
+            }
+            Some(ImportConflict::ExistingUserId {
+                id,
+                existing_name,
+                suggested_id,
+                suggested_name,
+            }) => {
+                info = info.push(
+                    text(format!(
+                        "Conflict: you already have a personal theme \"{existing_name}\" with ID \"{id}\". Choose whether to keep both or replace it."
+                    ))
+                    .size(px(13.0))
+                    .style(style::warning_text),
+                );
+                actions = actions
+                    .push(
+                        button(text(format!("Install as copy ({suggested_id})")).size(px(13.0)))
+                            .padding([7, 14])
+                            .style(style::primary_button)
+                            .on_press(Message::ConfirmImport(ImportResolution::InstallAsCopy {
+                                new_id: suggested_id.clone(),
+                                new_name: suggested_name.clone(),
+                            })),
+                    )
+                    .push(
+                        button(text("Replace existing").size(px(13.0)))
+                            .padding([7, 14])
+                            .style(style::danger_button)
+                            .on_press(Message::ConfirmImport(
+                                ImportResolution::ReplaceExistingUserTheme,
+                            )),
+                    );
+            }
+            Some(ImportConflict::DuplicateDisplayName { name, existing_id }) => {
+                info = info.push(
+                    text(format!(
+                        "Note: another theme ({existing_id}) already uses the display name \"{name}\". Their IDs are distinct so both can coexist."
+                    ))
+                    .size(px(12.0))
+                    .style(style::warning_text),
+                );
+                actions = actions.push(
+                    button(text("Install into collection").size(px(13.0)))
+                        .padding([7, 14])
+                        .style(style::primary_button)
+                        .on_press(Message::ConfirmImport(ImportResolution::KeepAsIs)),
+                );
+            }
+            None => {
+                actions = actions.push(
+                    button(text("Install into collection").size(px(13.0)))
+                        .padding([7, 14])
+                        .style(style::primary_button)
+                        .on_press(Message::ConfirmImport(ImportResolution::KeepAsIs)),
+                );
+            }
+        }
+        actions = actions.push(
+            button(text("Cancel").size(px(13.0)))
+                .padding([7, 14])
+                .style(style::secondary_button(false))
+                .on_press(Message::CancelImport),
+        );
+
+        let mode_bar = row![
+            text("Preview").size(px(14.0)),
+            space::horizontal(),
+            button(text("Dark").size(px(12.0)))
+                .padding([5, 10])
+                .style(style::secondary_button(pm == PreviewMode::Dark))
+                .on_press(Message::SelectPreviewMode(PreviewMode::Dark)),
+            button(text("Light").size(px(12.0)))
+                .padding([5, 10])
+                .style(style::secondary_button(pm == PreviewMode::Light))
+                .on_press(Message::SelectPreviewMode(PreviewMode::Light)),
+            button(text("Both").size(px(12.0)))
+                .padding([5, 10])
+                .style(style::secondary_button(pm == PreviewMode::Both))
+                .on_press(Message::SelectPreviewMode(PreviewMode::Both)),
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center);
+
+        column![
+            container(column![info, actions.wrap()].spacing(12))
+                .padding(14)
+                .width(Length::Fill)
+                .style(style::pane),
+            container(
+                column![
+                    mode_bar,
+                    preview::view_handles(&bundle.theme, pm, dark_handle, light_handle),
+                ]
+                .spacing(12),
+            )
+            .padding(14)
+            .width(Length::Fill)
+            .style(style::pane),
+        ]
+        .spacing(14)
     }
 
     fn view_collection(&self) -> Element<'_, Message> {
@@ -1801,7 +2153,7 @@ fn main() -> iced::Result {
 
     let action = match parse_cli_args(std::env::args().skip(1)) {
         Ok(CliAction::Help) => {
-            println!("fellowship-theme-studio [--new | --edit <theme-id>]");
+            println!("fellowship-theme-studio [--new | --edit <theme-id> | --import <file.fellowship-theme>]");
             return Ok(());
         }
         Ok(a) => a,

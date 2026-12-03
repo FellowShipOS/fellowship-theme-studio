@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-fellowship-theme">
+    <comment>FellowshipOS Theme Package</comment>
+    <sub-class-of type="application/gzip"/>
+    <glob pattern="*.fellowship-theme"/>
+    <icon name="org.fellowship.ThemeStudio"/>
+  </mime-type>
+</mime-info>

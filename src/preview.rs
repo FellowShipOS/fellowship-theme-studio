@@ -25,12 +25,31 @@ fn box_style(bg: Rgb, fg: Rgb, border: Rgb, width: f32, radius: f32) -> containe
     }
 }
 
-/// Render Light, Dark, or Both isolated theme previews for `theme`.
+/// Render Light, Dark, or Both isolated theme previews for `theme` using disk
+/// wallpaper paths.
 pub fn view<'a, M: 'a>(
     theme: &FellowshipTheme,
     preview_mode: PreviewMode,
     dark_wall: Option<&Path>,
     light_wall: Option<&Path>,
+) -> Element<'a, M> {
+    let dark = dark_wall
+        .filter(|p| p.is_file())
+        .map(image::Handle::from_path);
+    let light = light_wall
+        .filter(|p| p.is_file())
+        .map(image::Handle::from_path);
+    view_handles(theme, preview_mode, dark, light)
+}
+
+/// Render Light, Dark, or Both isolated theme previews from prebuilt image
+/// handles (used for both disk wallpapers and in-memory `.fellowship-theme`
+/// import previews before installation).
+pub fn view_handles<'a, M: 'a>(
+    theme: &FellowshipTheme,
+    preview_mode: PreviewMode,
+    dark_wall: Option<image::Handle>,
+    light_wall: Option<image::Handle>,
 ) -> Element<'a, M> {
     match preview_mode {
         PreviewMode::Dark => mode_scene(theme, Mode::Dark, dark_wall),
@@ -47,7 +66,7 @@ pub fn view<'a, M: 'a>(
 fn mode_scene<'a, M: 'a>(
     theme: &FellowshipTheme,
     mode: Mode,
-    wallpaper: Option<&Path>,
+    wallpaper: Option<image::Handle>,
 ) -> Element<'a, M> {
     let p = theme.colours(mode);
     let label = match mode {
@@ -244,9 +263,9 @@ fn mode_scene<'a, M: 'a>(
     ]
     .width(Length::Fill);
 
-    let desktop_scene: Element<'a, M> = if let Some(path) = wallpaper.filter(|p| p.is_file()) {
+    let desktop_scene: Element<'a, M> = if let Some(handle) = wallpaper {
         stack![
-            image(image::Handle::from_path(path))
+            image(handle)
                 .content_fit(ContentFit::Cover)
                 .width(Length::Fill)
                 .height(Length::Fill),

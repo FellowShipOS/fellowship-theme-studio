@@ -7,9 +7,12 @@ edition.workspace = true
 [dependencies]
 fellowship-ipc.workspace = true
 fellowship-theme.workspace = true
+flate2 = "1.1"
 iced = { version = "0.14", features = ["image", "tokio"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+serde.workspace = true
 tokio = { version = "1", features = ["process", "rt"] }
+toml = "1.2"
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

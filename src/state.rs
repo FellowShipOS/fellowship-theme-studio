@@ -27,10 +27,12 @@ pub enum CliAction {
     OpenDefault,
     NewTheme,
     EditTheme(String),
+    ImportBundle(PathBuf),
     Help,
 }
 
-/// Parse `fellowship-theme-studio` command-line arguments (`--new`, `--edit <id>`, `--help`).
+/// Parse `fellowship-theme-studio` command-line arguments
+/// (`--new`, `--edit <id>`, `--import <path>`, `<file.fellowship-theme>`, `--help`).
 pub fn parse_cli_args<I, S>(args: I) -> Result<CliAction, StudioError>
 where
     I: IntoIterator<Item = S>,
@@ -49,6 +51,14 @@ where
                     .ok_or_else(|| StudioError("--edit requires a theme id".into()))?;
                 return Ok(CliAction::EditTheme(id));
             }
+            "--import" | "-i" => {
+                let path = it
+                    .next()
+                    .map(|s| s.as_ref().trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| StudioError("--import requires a .fellowship-theme file path".into()))?;
+                return Ok(CliAction::ImportBundle(PathBuf::from(path)));
+            }
             "--help" | "-h" => return Ok(CliAction::Help),
             other if other.starts_with("--edit=") => {
                 let id = other["--edit=".len()..].trim();
@@ -57,9 +67,26 @@ where
                 }
                 return Ok(CliAction::EditTheme(id.to_string()));
             }
+            other if other.starts_with("--import=") => {
+                let path = other["--import=".len()..].trim();
+                if path.is_empty() {
+                    return Err(StudioError(
+                        "--import requires a .fellowship-theme file path".into(),
+                    ));
+                }
+                return Ok(CliAction::ImportBundle(PathBuf::from(path)));
+            }
+            other if !other.starts_with('-')
+                && Path::new(other)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .is_some_and(|e| e.eq_ignore_ascii_case(crate::BUNDLE_EXTENSION)) =>
+            {
+                return Ok(CliAction::ImportBundle(PathBuf::from(other)));
+            }
             other => {
                 return Err(StudioError(format!(
-                    "unknown argument {other:?} (expected --new, --edit <id>, or --help)"
+                    "unknown argument {other:?} (expected --new, --edit <id>, --import <file>, or --help)"
                 )));
             }
         }
@@ -173,7 +200,10 @@ impl StudioState {
         };
 
         match action {
-            CliAction::NewTheme | CliAction::OpenDefault | CliAction::Help => {
+            CliAction::NewTheme
+            | CliAction::OpenDefault
+            | CliAction::Help
+            | CliAction::ImportBundle(_) => {
                 state.start_new_theme();
             }
             CliAction::EditTheme(id) => {
