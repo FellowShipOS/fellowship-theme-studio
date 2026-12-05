@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0 (2026-12-04)
+
+- Updated `fellowship-libs` pin to `v0.6.0` and adopted `fellowship-focus` for editable text inputs (right-click & `Menu`/`Shift+F10` edit menu, per-field Undo/Redo, middle-click primary paste), keyboard-focusable buttons, and `Tab`/`Shift+Tab` focus navigation.
+
 ## 0.2.0 (2026-12-03)
 
 - Added a dedicated **Login & lock screen background** option in the Editor so each theme can specify its own login/lock screen artwork separately from desktop wallpapers, or clear it to fall back to the default Fellowship archway artwork.

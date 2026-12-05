@@ -1,7 +1,7 @@
 [package]
 name = "fellowship-theme-studio"
 description = "Fellowship Theme Studio: standalone desktop app for creating, previewing, applying, and sharing coordinated light and dark FellowshipOS themes"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 # Git dependencies are pinned by tag from fellowship-libs; Cargo.lock records
