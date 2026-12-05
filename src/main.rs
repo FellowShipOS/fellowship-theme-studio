@@ -19,8 +19,9 @@ use fellowship_theme_studio::{
     resolved_slot,
 };
 use iced::keyboard;
+use fellowship_focus::{button, text_input};
 use iced::widget::{
-    button, checkbox, column, container, image, row, scrollable, slider, space, text, text_input,
+    checkbox, column, container, image, row, scrollable, slider, space, text,
 };
 use iced::{Alignment, ContentFit, Element, Font, Length, Size, Subscription, Task, Theme, window};
 
@@ -334,6 +335,13 @@ impl App {
                 Task::none()
             }
             Message::KeyPressed(key, mods) => {
+                if key == keyboard::Key::Named(keyboard::key::Named::Tab) && !mods.control() && !mods.alt() {
+                    return if mods.shift() {
+                        fellowship_focus::previous()
+                    } else {
+                        fellowship_focus::next()
+                    };
+                }
                 if mods.control() {
                     match key.as_ref() {
                         keyboard::Key::Character("z") | keyboard::Key::Character("Z") => {
