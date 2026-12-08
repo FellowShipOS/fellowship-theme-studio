@@ -1,6 +1,6 @@
 # Fellowship Theme Studio
 
-**Federated architecture (Desktop 0.15.0+):** This is the **only** source repository for the Theme Studio app; do not edit an old `fellowship-desktop/crates/fellowship-theme-studio` copy. The shared theme API belongs to fellowship-libs, and greeter/lock UI belongs to fellowship-desktop. See the [repository ownership map](https://github.com/slackerchris/fellowship-libs/blob/main/ARCHITECTURE.md) and [agent guidance](AGENTS.md).
+**Federated architecture (Desktop 0.15.0+):** This is the **only** source repository for the Theme Studio app; do not edit an old `fellowship-desktop/crates/fellowship-theme-studio` copy. The shared theme API belongs to fellowship-libs, and greeter/lock UI belongs to fellowship-desktop. See the [repository ownership map](https://github.com/FellowShipOS/fellowship-libs/blob/main/ARCHITECTURE.md) and [agent guidance](AGENTS.md).
 
 Standalone desktop application for creating, refining, previewing, applying, and sharing coordinated light and dark FellowshipOS themes.
 
