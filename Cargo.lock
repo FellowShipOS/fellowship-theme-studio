@@ -1005,7 +1005,7 @@ dependencies = [
 [[package]]
 name = "fellowship-focus"
 version = "0.6.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
+source = "git+https://github.com/FellowShipOS/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
 dependencies = [
  "iced",
 ]
@@ -1013,7 +1013,7 @@ dependencies = [
 [[package]]
 name = "fellowship-ipc"
 version = "0.6.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
+source = "git+https://github.com/FellowShipOS/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
 dependencies = [
  "anyhow",
  "libc",
@@ -1024,7 +1024,7 @@ dependencies = [
 [[package]]
 name = "fellowship-theme"
 version = "0.6.0"
-source = "git+https://github.com/slackerchris/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
+source = "git+https://github.com/FellowShipOS/fellowship-libs?tag=v0.6.0#2a334bf502948484b1dd65359350036ac540567c"
 dependencies = [
  "chrono",
  "serde",
